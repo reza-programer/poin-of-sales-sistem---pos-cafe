@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react'
 import Image from 'next/image'
 import { Product, CartItem } from '@/types'
 import Link from 'next/link'
+import CheckoutModal, { CheckoutFormData } from '@/components/CheckoutModal'
+import Receipt from '@/components/Receipt'
 
 export default function Home() {
   const [products, setProducts] = useState<Product[]>([])
@@ -16,6 +18,9 @@ export default function Home() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
   const [promoCode, setPromoCode] = useState('')
   const [promoApplied, setPromoApplied] = useState(false)
+  const [showCheckoutModal, setShowCheckoutModal] = useState(false)
+  const [showReceipt, setShowReceipt] = useState(false)
+  const [transactionData, setTransactionData] = useState<any>(null)
 
   // Sample product images - in real app, these would come from your API
   const productImages = {
@@ -106,7 +111,12 @@ export default function Home() {
     }
   }
 
-  const handleCheckout = async () => {
+  const handleCheckout = () => {
+    // Open checkout modal instead of direct checkout
+    setShowCheckoutModal(true)
+  }
+
+  const handleCheckoutSubmit = async (formData: CheckoutFormData) => {
     setCheckoutLoading(true)
     const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
     const tax = subtotal * 0.1
@@ -120,10 +130,12 @@ export default function Home() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          subtotal,
-          tax,
-          discount,
           total,
+          customerName: formData.customerName,
+          tableNumber: formData.tableNumber,
+          floor: formData.floor,
+          paymentMethod: formData.paymentMethod,
+          notes: formData.notes,
           items: cart.map((item) => ({
             productId: item.id,
             name: item.name,
@@ -134,16 +146,40 @@ export default function Home() {
       })
 
       if (res.ok) {
-        alert('✨ Transaction successful! Thank you for your order!')
+        const transaction = await res.json()
+
+        // Prepare transaction data for receipt
+        setTransactionData({
+          id: transaction.id,
+          customerName: formData.customerName,
+          tableNumber: formData.tableNumber,
+          floor: formData.floor,
+          paymentMethod: formData.paymentMethod,
+          notes: formData.notes,
+          paidAmount: formData.paidAmount,
+          change: formData.change,
+          items: cart,
+          subtotal,
+          tax,
+          discount,
+          total,
+          createdAt: transaction.date || new Date().toISOString()
+        })
+
+        // Close checkout modal and show receipt
+        setShowCheckoutModal(false)
+        setShowReceipt(true)
+
+        // Clear cart
         clearCart()
         setPromoApplied(false)
         setPromoCode('')
       } else {
-        alert('❌ Transaction failed. Please try again.')
+        alert('❌ Transaksi gagal. Silakan coba lagi.')
       }
     } catch (error) {
       console.error(error)
-      alert('⚠️ Error processing transaction. Please check your connection.')
+      alert('⚠️ Terjadi kesalahan. Periksa koneksi internet Anda.')
     } finally {
       setCheckoutLoading(false)
     }
@@ -156,10 +192,10 @@ export default function Home() {
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0)
 
   const categories = [
-    { id: 'All', name: 'All Items', icon: '☕', color: 'from-amber-500 to-orange-500' },
-    { id: 'Coffee', name: 'Coffee', icon: '🫘', color: 'from-amber-700 to-orange-700' },
-    { id: 'Non-Coffee', name: 'Non-Coffee', icon: '🍵', color: 'from-emerald-500 to-teal-500' },
-    { id: 'Food', name: 'Food', icon: '🥐', color: 'from-rose-500 to-pink-500' },
+    { id: 'All', name: 'Semua Menu', icon: '☕', color: 'from-amber-500 to-orange-500' },
+    { id: 'Coffee', name: 'Kopi', icon: '🫘', color: 'from-amber-700 to-orange-700' },
+    { id: 'Non-Coffee', name: 'Non-Kopi', icon: '🍵', color: 'from-emerald-500 to-teal-500' },
+    { id: 'Food', name: 'Makanan', icon: '🥐', color: 'from-rose-500 to-pink-500' },
   ]
 
   const getCategoryIcon = (category: string) => {
@@ -226,11 +262,11 @@ export default function Home() {
           <div className="flex items-center gap-4">
             <div>
               <h1 className="text-4xl font-serif font-black bg-gradient-to-r from-amber-900 to-orange-800 bg-clip-text text-transparent tracking-tight">
-                Morning Cafe
+                Kezot Cafe
               </h1>
               <p className="text-amber-600 text-sm font-medium mt-1 flex items-center gap-2">
                 <span className="inline-block w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
-                Make every transaction count.
+                Setiap transaksi berarti
               </p>
             </div>
           </div>
@@ -241,7 +277,7 @@ export default function Home() {
               <div className="absolute -inset-1 bg-gradient-to-r from-amber-200 to-orange-200 rounded-2xl blur opacity-30 group-hover:opacity-50 transition duration-300"></div>
               <input
                 type="text"
-                placeholder="Search for coffee, food, or drinks..."
+                placeholder="Cari kopi, makanan, atau minuman..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="relative w-96 pl-12 pr-4 py-3.5 bg-white/90 backdrop-blur-sm rounded-2xl border border-white/50 focus:border-amber-300 focus:ring-4 focus:ring-amber-200/50 text-sm transition-all outline-none text-amber-900 placeholder-amber-400 shadow-lg"
@@ -273,12 +309,12 @@ export default function Home() {
               />
               <div className="absolute inset-0 flex items-center justify-between px-10">
                 <div>
-                  <h2 className="text-3xl font-serif font-bold text-white mb-2">Fresh Brews, Warm Vibes ☕</h2>
-                  <p className="text-amber-100 text-lg">Start your day with our signature blends</p>
+                  <h2 className="text-3xl font-serif font-bold text-white mb-2">Kopi Segar, Suasana Hangat ☕</h2>
+                  <p className="text-amber-100 text-lg">Mulai hari Anda dengan racikan khas kami</p>
                 </div>
                 <div className="bg-white/20 backdrop-blur-md rounded-2xl px-6 py-3 border border-white/30">
-                  <span className="text-white font-medium">Today's Special</span>
-                  <span className="ml-2 text-2xl font-bold text-white">20% OFF</span>
+                  <span className="text-white font-medium">Promo Hari Ini</span>
+                  <span className="ml-2 text-2xl font-bold text-white">DISKON 20%</span>
                 </div>
               </div>
             </div>
@@ -290,8 +326,8 @@ export default function Home() {
                   key={cat.id}
                   onClick={() => setActiveCategory(cat.id)}
                   className={`relative flex items-center gap-3 px-6 py-4 rounded-2xl text-sm font-bold transition-all duration-500 whitespace-nowrap group overflow-hidden ${activeCategory === cat.id
-                      ? 'bg-gradient-to-r ' + cat.color + ' text-white shadow-xl scale-105'
-                      : 'bg-white/80 backdrop-blur-sm text-amber-700 hover:bg-white border border-white/30'
+                    ? 'bg-gradient-to-r ' + cat.color + ' text-white shadow-xl scale-105'
+                    : 'bg-white/80 backdrop-blur-sm text-amber-700 hover:bg-white border border-white/30'
                     }`}
                 >
                   <span className="relative z-10 text-2xl">{cat.icon}</span>
@@ -312,18 +348,18 @@ export default function Home() {
                     <span className="text-3xl animate-bounce">☕</span>
                   </div>
                 </div>
-                <p className="text-amber-600 font-medium mt-6 animate-pulse">Brewing your perfect menu...</p>
+                <p className="text-amber-600 font-medium mt-6 animate-pulse">Menyiapkan menu terbaik untuk Anda...</p>
               </div>
             ) : (
               <>
                 <div className="flex items-center justify-between mb-6">
                   <h3 className="text-xl font-serif font-bold text-amber-900">
-                    {filteredProducts.length} Items Available
+                    {filteredProducts.length} Menu Tersedia
                   </h3>
                   <div className="flex items-center gap-2 text-sm text-amber-600">
-                    <span>✨ Fresh daily</span>
+                    <span>✨ Segar setiap hari</span>
                     <span className="w-1 h-1 bg-amber-400 rounded-full"></span>
-                    <span>🌱 Sustainable beans</span>
+                    <span>🌱 Biji kopi berkualitas</span>
                   </div>
                 </div>
 
@@ -358,33 +394,33 @@ export default function Home() {
                             className="transform translate-y-4 group-hover:translate-y-0 transition-transform duration-300 bg-white text-amber-900 px-6 py-3 rounded-full font-bold shadow-xl hover:shadow-2xl hover:bg-amber-50 hover:scale-110 flex items-center gap-2"
                           >
                             <span>➕</span>
-                            Add to Order
+                            Tambah ke Pesanan
                           </button>
                         </div>
                       </div>
 
                       {/* Content */}
-                      <div className="p-6">
-                        <div className="flex justify-between items-start mb-2">
-                          <div>
-                            <h3 className="font-serif font-bold text-xl text-amber-900 group-hover:text-amber-700 transition-colors">
-                              {product.name}
-                            </h3>
-                            <p className="text-sm text-amber-600 mt-1 line-clamp-2">
-                              {product.description || 'Freshly prepared with premium ingredients'}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <span className="text-2xl font-bold text-amber-900">
-                              ${product.price?.toFixed(2)}
-                            </span>
-                          </div>
+                      <div className="p-5">
+                        <div className="mb-3">
+                          <h3 className="font-serif font-bold text-lg text-amber-900 group-hover:text-amber-700 transition-colors mb-1 line-clamp-1">
+                            {product.name}
+                          </h3>
+                          <p className="text-xs text-amber-600 line-clamp-2 min-h-[2.5rem]">
+                            {product.description || 'Dibuat segar dengan bahan premium'}
+                          </p>
+                        </div>
+
+                        {/* Price - Full width, no flex */}
+                        <div className="mb-3">
+                          <span className="text-2xl font-black text-amber-900 block">
+                            Rp {product.price?.toLocaleString('id-ID')}
+                          </span>
                         </div>
 
                         {/* Rating & Quick Info */}
-                        <div className="flex items-center justify-between mt-4 pt-4 border-t border-amber-100">
+                        <div className="flex items-center justify-between pt-3 border-t border-amber-100">
                           <div className="flex items-center gap-2">
-                            <div className="flex text-yellow-400">
+                            <div className="flex text-yellow-400 text-sm">
                               {'★'.repeat(4)}{'☆'.repeat(1)}
                             </div>
                             <span className="text-xs text-amber-600">(124)</span>
@@ -417,11 +453,11 @@ export default function Home() {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-2xl font-serif font-bold bg-gradient-to-r from-amber-900 to-orange-800 bg-clip-text text-transparent">
-                  Your Order
+                  Pesanan Anda
                 </h2>
                 <p className="text-sm text-amber-600 mt-1 flex items-center gap-2">
                   <span className="inline-block w-1.5 h-1.5 bg-amber-500 rounded-full"></span>
-                  {itemCount} {itemCount === 1 ? 'item' : 'items'} • Table 5
+                  {itemCount} {itemCount === 1 ? 'item' : 'item'} • Meja 5
                 </p>
               </div>
               <button
@@ -441,8 +477,8 @@ export default function Home() {
                 <div className="w-32 h-32 bg-gradient-to-br from-amber-100 to-orange-100 rounded-full flex items-center justify-center mb-6">
                   <span className="text-5xl animate-bounce">☕</span>
                 </div>
-                <h3 className="text-xl font-serif font-bold text-amber-800 mb-2">Your cart is empty</h3>
-                <p className="text-amber-600 mb-6 max-w-xs">Add some delicious items from our menu to get started!</p>
+                <h3 className="text-xl font-serif font-bold text-amber-800 mb-2">Keranjang Anda kosong</h3>
+                <p className="text-amber-600 mb-6 max-w-xs">Tambahkan menu lezat dari daftar kami untuk memulai!</p>
                 <div className="text-4xl animate-pulse">👇</div>
               </div>
             ) : (
@@ -477,7 +513,7 @@ export default function Home() {
                         </div>
 
                         <p className="text-xs text-amber-600 mb-2">
-                          ${item.price?.toFixed(2)} each
+                          Rp {item.price?.toLocaleString('id-ID')} per item
                         </p>
 
                         {/* Quantity Controls */}
@@ -500,7 +536,7 @@ export default function Home() {
                             </button>
                           </div>
                           <span className="font-bold text-amber-900">
-                            ${(item.price * item.quantity).toFixed(2)}
+                            Rp {(item.price * item.quantity).toLocaleString('id-ID')}
                           </span>
                         </div>
                       </div>
@@ -517,7 +553,7 @@ export default function Home() {
               <div className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Promo code"
+                  placeholder="Kode promo"
                   value={promoCode}
                   onChange={(e) => setPromoCode(e.target.value)}
                   className="flex-1 px-4 py-2.5 bg-white/60 backdrop-blur-sm rounded-xl border border-amber-200/50 focus:border-amber-400 outline-none text-sm text-amber-900 placeholder-amber-400"
@@ -526,12 +562,12 @@ export default function Home() {
                   onClick={applyPromo}
                   className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-xl font-medium text-sm hover:shadow-lg hover:scale-105 transition-all duration-300"
                 >
-                  Apply
+                  Pakai
                 </button>
               </div>
               {promoApplied && (
                 <p className="text-xs text-emerald-600 mt-2 flex items-center gap-1">
-                  <span>✓</span> Promo applied! 10% discount
+                  <span>✓</span> Promo berhasil! Diskon 10%
                 </p>
               )}
             </div>
@@ -543,22 +579,22 @@ export default function Home() {
               <div className="space-y-3 mb-6">
                 <div className="flex justify-between text-sm">
                   <span className="text-amber-600">Subtotal</span>
-                  <span className="font-medium text-amber-900">${subtotal.toFixed(2)}</span>
+                  <span className="font-medium text-amber-900">Rp {subtotal.toLocaleString('id-ID')}</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span className="text-amber-600">Tax (10%)</span>
-                  <span className="font-medium text-amber-900">${tax.toFixed(2)}</span>
+                  <span className="text-amber-600">Pajak (10%)</span>
+                  <span className="font-medium text-amber-900">Rp {tax.toLocaleString('id-ID')}</span>
                 </div>
                 {promoApplied && (
                   <div className="flex justify-between text-sm text-emerald-600">
-                    <span>Discount</span>
-                    <span>-${discount.toFixed(2)}</span>
+                    <span>Diskon</span>
+                    <span>-Rp {discount.toLocaleString('id-ID')}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-lg font-bold pt-3 border-t border-amber-200/50">
                   <span className="text-amber-900">Total</span>
                   <span className="bg-gradient-to-r from-amber-900 to-orange-800 bg-clip-text text-transparent">
-                    ${total.toFixed(2)}
+                    Rp {total.toLocaleString('id-ID')}
                   </span>
                 </div>
               </div>
@@ -571,25 +607,46 @@ export default function Home() {
                 {checkoutLoading ? (
                   <>
                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                    <span>Processing...</span>
+                    <span>Memproses...</span>
                   </>
                 ) : (
                   <>
                     <span>✅</span>
-                    <span>Complete Order</span>
+                    <span>Selesaikan Pesanan</span>
                     <span className="text-amber-200">•</span>
-                    <span className="text-amber-200">${total.toFixed(2)}</span>
+                    <span className="text-amber-200">Rp {total.toLocaleString('id-ID')}</span>
                   </>
                 )}
               </button>
 
               <p className="text-xs text-amber-500 text-center mt-4">
-                By completing this order, you agree to our Terms of Service
+                Dengan menyelesaikan pesanan ini, Anda menyetujui Syarat & Ketentuan kami
               </p>
             </div>
           )}
         </div>
       </div>
+
+      {/* Checkout Modal */}
+      <CheckoutModal
+        isOpen={showCheckoutModal}
+        onClose={() => setShowCheckoutModal(false)}
+        onSubmit={handleCheckoutSubmit}
+        total={total}
+        loading={checkoutLoading}
+      />
+
+      {/* Receipt Modal */}
+      {transactionData && (
+        <Receipt
+          isOpen={showReceipt}
+          onClose={() => {
+            setShowReceipt(false)
+            setTransactionData(null)
+          }}
+          transactionData={transactionData}
+        />
+      )}
     </div>
   )
 }

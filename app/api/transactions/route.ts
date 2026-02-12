@@ -24,11 +24,16 @@ export async function GET() {
 export async function POST(request: Request) {
     try {
         const body = await request.json()
-        const { items, total } = body
+        const { items, total, customerName, tableNumber, floor, paymentMethod, notes } = body
 
         const transaction = await prisma.transaction.create({
             data: {
                 total,
+                customerName,
+                tableNumber,
+                floor,
+                paymentMethod,
+                notes,
                 items: {
                     create: items.map((item: any) => ({
                         productId: item.productId,
@@ -38,7 +43,11 @@ export async function POST(request: Request) {
                 }
             },
             include: {
-                items: true
+                items: {
+                    include: {
+                        product: true
+                    }
+                }
             }
         })
 

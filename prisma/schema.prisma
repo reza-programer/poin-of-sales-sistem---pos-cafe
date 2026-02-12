@@ -19,10 +19,15 @@ model Product {
 }
 
 model Transaction {
-  id        Int      @id @default(autoincrement())
-  total     Float
-  date      DateTime @default(now())
-  items     TransactionItem[]
+  id            Int               @id @default(autoincrement())
+  total         Float
+  customerName  String?
+  tableNumber   String?
+  floor         String?
+  paymentMethod String?
+  notes         String?
+  date          DateTime          @default(now())
+  items         TransactionItem[]
 }
 
 model TransactionItem {
