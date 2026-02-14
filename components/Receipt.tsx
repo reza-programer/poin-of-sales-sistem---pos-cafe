@@ -36,8 +36,8 @@ export default function Receipt({ isOpen, onClose, transactionData }: ReceiptPro
     return (
         <>
             {/* Modal Overlay */}
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm print:hidden">
-                <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden">
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm print-container">
+                <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden print:shadow-none print:max-w-none print:static">
                     {/* Header */}
                     <div className="px-8 py-6 bg-gradient-to-r from-emerald-600 to-teal-600 flex items-center justify-between">
                         <div>
@@ -53,7 +53,7 @@ export default function Receipt({ isOpen, onClose, transactionData }: ReceiptPro
                     </div>
 
                     {/* Receipt Preview */}
-                    <div className="p-8 max-h-[70vh] overflow-y-auto">
+                    <div className="p-8 max-h-[70vh] overflow-y-auto receipt-preview-container">
                         <div ref={receiptRef} className="receipt-content">
                             {/* Receipt Content (will be styled for printing) */}
                             <div className="bg-white p-8 border-2 border-dashed border-amber-300 rounded-2xl">
@@ -208,23 +208,88 @@ export default function Receipt({ isOpen, onClose, transactionData }: ReceiptPro
             </div>
 
             {/* Print Styles */}
-            <style jsx global>{`
-        @media print {
-          body * {
-            visibility: hidden;
-          }
-          .receipt-content,
-          .receipt-content * {
-            visibility: visible;
-          }
-          .receipt-content {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-          }
-        }
-      `}</style>
+            <style dangerouslySetInnerHTML={{
+                __html: `
+                @media print {
+                    /* Standard print isolation: hide body, show only the targeted container */
+                    body {
+                        visibility: hidden !important;
+                        background: white !important;
+                    }
+                    
+                    .receipt-content, .receipt-content * {
+                        visibility: visible !important;
+                    }
+                    
+                    .receipt-content {
+                        position: absolute !important;
+                        left: 0 !important;
+                        top: 0 !important;
+                        width: 100% !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                        background: white !important;
+                    }
+
+                    /* Disable all screen-only fancy effects */
+                    .bg-clip-text {
+                        background-clip: unset !important;
+                        -webkit-background-clip: unset !important;
+                        color: #1a1a1a !important;
+                        background-image: none !important;
+                    }
+
+                    .text-transparent {
+                        color: #1a1a1a !important;
+                    }
+
+                    .bg-gradient-to-r, .bg-gradient-to-br, .bg-gradient-to-t {
+                        background: none !important;
+                        background-color: transparent !important;
+                    }
+
+                    /* Force black text for contrast */
+                    h1, h2, h3, h4, p, span, div {
+                        color: #000000 !important;
+                        text-shadow: none !important;
+                    }
+
+                    /* Ensure borders and lines are sharp */
+                    .border-dashed {
+                        border-style: dashed !important;
+                        border-color: #333 !important;
+                        border-width: 1px !important;
+                    }
+
+                    .border-b-2, .border-t-2 {
+                        border-bottom-width: 1px !important;
+                        border-top-width: 1px !important;
+                        border-color: #333 !important;
+                    }
+
+                    /* Remove shadows and inter-modal effects */
+                    .shadow-lg, .shadow-2xl, .shadow-xl {
+                        box-shadow: none !important;
+                    }
+
+                    /* thermal printer optimization or A4 */
+                    @page {
+                        margin: 0.5cm;
+                        size: auto;
+                    }
+
+                    /* CRITICAL: Force all parents to be visible and unconstrained */
+                    .receipt-preview-container, 
+                    .receipt-preview-container > div,
+                    [role="dialog"], 
+                    .relative {
+                        overflow: visible !important;
+                        max-height: none !important;
+                        height: auto !important;
+                        display: block !important;
+                    }
+                }
+            ` }} />
         </>
     )
 }

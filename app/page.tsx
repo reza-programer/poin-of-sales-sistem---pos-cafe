@@ -6,6 +6,7 @@ import { Product, CartItem } from '@/types'
 import Link from 'next/link'
 import CheckoutModal, { CheckoutFormData } from '@/components/CheckoutModal'
 import Receipt from '@/components/Receipt'
+import QRISModal from '@/components/QRISModal'
 
 export default function Home() {
   const [products, setProducts] = useState<Product[]>([])
@@ -20,6 +21,9 @@ export default function Home() {
   const [promoApplied, setPromoApplied] = useState(false)
   const [showCheckoutModal, setShowCheckoutModal] = useState(false)
   const [showReceipt, setShowReceipt] = useState(false)
+  const [showQRIS, setShowQRIS] = useState(false)
+  const [qrCodeUrl, setQrCodeUrl] = useState<string>('')
+  const [qrLoading, setQrLoading] = useState(false)
   const [transactionData, setTransactionData] = useState<any>(null)
 
   // Sample product images - in real app, these would come from your API
@@ -148,7 +152,7 @@ export default function Home() {
       if (res.ok) {
         const transaction = await res.json()
 
-        // Prepare transaction data for receipt
+        // Prepare transaction data
         setTransactionData({
           id: transaction.id,
           customerName: formData.customerName,
@@ -166,14 +170,46 @@ export default function Home() {
           createdAt: transaction.date || new Date().toISOString()
         })
 
-        // Close checkout modal and show receipt
+        // Close checkout modal
         setShowCheckoutModal(false)
-        setShowReceipt(true)
 
-        // Clear cart
-        clearCart()
-        setPromoApplied(false)
-        setPromoCode('')
+        // Show QRIS modal if payment method is QRIS, otherwise show receipt directly
+        if (formData.paymentMethod === 'QRIS') {
+          setShowQRIS(true)
+          setQrLoading(true)
+
+          // Generate QRIS QR Code via Midtrans
+          try {
+            const qrisRes = await fetch('/api/midtrans/qris', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                orderId: `ORDER-${transaction.id}-${Date.now()}`,
+                grossAmount: total,
+                customerName: formData.customerName
+              })
+            })
+
+            if (qrisRes.ok) {
+              const qrisData = await qrisRes.json()
+              setQrCodeUrl(qrisData.qrCodeUrl || qrisData.redirectUrl)
+            } else {
+              console.error('Failed to generate QRIS')
+              alert('⚠️ Gagal generate QR Code. Silakan coba lagi.')
+            }
+          } catch (error) {
+            console.error('QRIS generation error:', error)
+            alert('⚠️ Gagal generate QR Code. Silakan coba lagi.')
+          } finally {
+            setQrLoading(false)
+          }
+        } else {
+          setShowReceipt(true)
+          // Clear cart for non-QRIS payments
+          clearCart()
+          setPromoApplied(false)
+          setPromoCode('')
+        }
       } else {
         alert('❌ Transaksi gagal. Silakan coba lagi.')
       }
@@ -183,6 +219,24 @@ export default function Home() {
     } finally {
       setCheckoutLoading(false)
     }
+  }
+
+  const handleQRISPaymentConfirm = () => {
+    // Close QRIS modal and show receipt
+    setShowQRIS(false)
+    setShowReceipt(true)
+
+    // Clear cart after QRIS payment confirmed
+    clearCart()
+    setPromoApplied(false)
+    setPromoCode('')
+  }
+
+  const handleQRISClose = () => {
+    // If user cancels QRIS payment, just close the modal
+    // Transaction is already created, but payment not confirmed
+    setShowQRIS(false)
+    setTransactionData(null)
   }
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -391,10 +445,10 @@ export default function Home() {
                         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center z-20">
                           <button
                             onClick={() => addToCart(product)}
-                            className="transform translate-y-4 group-hover:translate-y-0 transition-transform duration-300 bg-white text-amber-900 px-6 py-3 rounded-full font-bold shadow-xl hover:shadow-2xl hover:bg-amber-50 hover:scale-110 flex items-center gap-2"
+                            className="transform translate-y-4 group-hover:translate-y-0 transition-transform duration-300 bg-white text-amber-900 px-4 py-2 rounded-full font-semibold text-sm shadow-xl hover:shadow-2xl hover:bg-amber-50 hover:scale-110 flex items-center gap-1.5"
                           >
-                            <span>➕</span>
-                            Tambah ke Pesanan
+                            <span className="text-base">➕</span>
+                            <span>Tambah ke Pesanan</span>
                           </button>
                         </div>
                       </div>
@@ -635,6 +689,19 @@ export default function Home() {
         total={total}
         loading={checkoutLoading}
       />
+
+      {/* QRIS Modal */}
+      {transactionData && (
+        <QRISModal
+          isOpen={showQRIS}
+          onClose={handleQRISClose}
+          onConfirmPayment={handleQRISPaymentConfirm}
+          total={transactionData.total}
+          transactionId={transactionData.id}
+          qrCodeUrl={qrCodeUrl}
+          loading={qrLoading}
+        />
+      )}
 
       {/* Receipt Modal */}
       {transactionData && (
