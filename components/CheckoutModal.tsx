@@ -120,8 +120,8 @@ export default function CheckoutModal({ isOpen, onClose, onSubmit, total, loadin
                             value={formData.customerName}
                             onChange={(e) => handleChange('customerName', e.target.value)}
                             className={`w-full px-3 py-2 text-sm bg-white border-2 rounded-lg outline-none transition-all ${errors.customerName
-                                    ? 'border-red-400 focus:border-red-500'
-                                    : 'border-amber-200 focus:border-amber-400'
+                                ? 'border-red-400 focus:border-red-500'
+                                : 'border-amber-200 focus:border-amber-400'
                                 }`}
                             placeholder="Nama pelanggan"
                         />
@@ -141,8 +141,8 @@ export default function CheckoutModal({ isOpen, onClose, onSubmit, total, loadin
                                 value={formData.tableNumber}
                                 onChange={(e) => handleChange('tableNumber', e.target.value)}
                                 className={`w-full px-3 py-2 text-sm bg-white border-2 rounded-lg outline-none transition-all ${errors.tableNumber
-                                        ? 'border-red-400 focus:border-red-500'
-                                        : 'border-amber-200 focus:border-amber-400'
+                                    ? 'border-red-400 focus:border-red-500'
+                                    : 'border-amber-200 focus:border-amber-400'
                                     }`}
                                 placeholder="No. 5"
                             />
@@ -184,8 +184,8 @@ export default function CheckoutModal({ isOpen, onClose, onSubmit, total, loadin
                                 <label
                                     key={method.value}
                                     className={`relative flex items-center gap-2 p-2 rounded-lg border-2 cursor-pointer transition-all ${formData.paymentMethod === method.value
-                                            ? 'border-amber-500 bg-amber-50'
-                                            : 'border-amber-200 bg-white hover:border-amber-300'
+                                        ? 'border-amber-500 bg-amber-50'
+                                        : 'border-amber-200 bg-white hover:border-amber-300'
                                         }`}
                                 >
                                     <input
@@ -218,8 +218,8 @@ export default function CheckoutModal({ isOpen, onClose, onSubmit, total, loadin
                                     value={formData.paidAmount || ''}
                                     onChange={(e) => handleChange('paidAmount', parseFloat(e.target.value) || 0)}
                                     className={`w-full px-3 py-2 text-sm bg-white border-2 rounded-lg outline-none transition-all ${errors.paidAmount
-                                            ? 'border-red-400 focus:border-red-500'
-                                            : 'border-amber-200 focus:border-amber-400'
+                                        ? 'border-red-400 focus:border-red-500'
+                                        : 'border-amber-200 focus:border-amber-400'
                                         }`}
                                     placeholder="Masukkan uang dibayar"
                                     min={0}

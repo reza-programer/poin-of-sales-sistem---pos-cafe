@@ -58,7 +58,7 @@ async function main() {
             name: 'Fresh Strawberry Juice',
             price: 25000,
             category: 'Non-Coffee',
-            image: 'https://images.unsplash.com/photo-1600271886742-f049cd451bba?auto=format&fit=crop&w=800&q=80'
+            image: 'https://images.unsplash.com/photo-1587314168485-3236d6710814?auto=format&fit=crop&w=800&q=80'
         },
         {
             name: 'Iced Lemon Tea',
